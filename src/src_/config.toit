@@ -42,10 +42,18 @@ class WifiConfigRpcService extends ProtobufRpcService:
 
   close:
     critical-do:
-      if network_ != null:
-        network_.close
-        network_ = null
+      disconnect_
       super
+
+  /** Aborts an ongoing connection attempt and closes the network. */
+  disconnect_ -> none:
+    was-successful_ = false
+    if connecting-task_:
+      connecting-task_.cancel
+      connecting-task_ = null
+    if network_:
+      network_.close
+      network_ = null
 
   handle-proto-request data/ByteArray -> protobuf.Message:
     wifi-config := WiFiConfigPayload.deserialize (protobuf.Reader data)
@@ -60,11 +68,9 @@ class WifiConfigRpcService extends ProtobufRpcService:
           --payload-resp-set-config=RespSetConfig --status=Status-Success
 
     if wifi-config.msg == WiFiConfigMsgType-TypeCmdApplyConfig:
-      if connecting-task_:
-        connecting-task_.cancel
+      disconnect_
       connecting-task_ = task::
         try:
-          was-successful_ = false
           exception := catch:
             network_ = wifi.open
                 --ssid=ssid
@@ -75,7 +81,8 @@ class WifiConfigRpcService extends ProtobufRpcService:
               ? FAIL-REASON-NETWORK-NOT-FOUND_
               : FAIL-REASON-AUTH-ERROR_
         finally:
-          connecting-task_ = null
+          // If this attempt was aborted, then a new one may already be running.
+          if connecting-task_ == Task.current: connecting-task_ = null
 
       return WiFiConfigPayload
           --msg=WiFiConfigMsgType-TypeRespApplyConfig
