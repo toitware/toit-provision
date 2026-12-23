@@ -51,7 +51,7 @@ class ScanRpcService extends ProtobufRpcService:
 
     if scan-request.msg == WiFiScanMsgType-TypeCmdScanStatus:
       return WiFiScanPayload
-          --msg=WiFiScanMsgType-TypeRespScanStart
+          --msg=WiFiScanMsgType-TypeRespScanStatus
           --status=Status-Success
           --payload-resp-scan-status=RespScanStatus
               --scan-finished=true

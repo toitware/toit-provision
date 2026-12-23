@@ -75,9 +75,14 @@ abstract class RpcService:
   run_ -> none:
     while true:
       characteristic_.handle-write-request --timeout-ms=WRITE_TIMEOUT_MS_: | data/ByteArray |
-        if security_: data = security_.decrypt data
-        response-bytes := handle-request data
-        if security_: response-bytes = security_.encrypt response-bytes
+        response-bytes/ByteArray? := null
+        // The data comes from outside. A request that can't be handled must not
+        // terminate the program. The client gets an empty response in that case.
+        catch --trace:
+          if security_: data = security_.decrypt data
+          response := handle-request data
+          if security_: response = security_.encrypt response
+          response-bytes = response
         all-rpc-services_.do: | service/RpcService |
           if service != this:
             service.characteristic_.set-value null
